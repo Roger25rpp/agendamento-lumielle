@@ -100,3 +100,5 @@ mudar, mude também o `logica.js` e rode `testes/testar.py`.
   mesma trava de dado pessoal. Só aparecem no celular depois que o Rogerio rodar o comando de exportar.
 - 18/11/2026: o "Colar" reconhece o bloco do "Levar para o celular" do CRM e preenche a mensagem de fechamento.
 - 26/11/2026: "Deu algum problema na Logzz?", com as 9 situações do CRM e a resposta preenchida.
+- 02/12/2026: em "Deu algum problema na Logzz?", as respostas ficam uma por linha (antes saíam da tela do celular), e o
+  "Reagendar frustrado" separa "A Logzz não tentou entregar" de "A entrega falhou", sem resposta já marcada, igual ao CRM.

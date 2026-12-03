@@ -131,6 +131,13 @@ def main():
     if lista["dia-nao-abriu"]["codigos"][0] != "DIA-03" or lista["pedido-em-aberto"]["codigos"] != ["RSP-027"]:
         erros += 1
         print("A lista do app não tem a DIA-03 ou a RSP-027 onde devia.")
+    for s in lista.values():  # cada resposta aparece uma vez, em algum grupo
+        if s["grupos"] and sorted(c for g in s["grupos"] for c in g["codigos"]) != sorted(s["codigos"]):
+            erros += 1
+            print(f"Os grupos de {s['id']} não têm as mesmas respostas da lista.")
+    if len(lista["reagendar-frustrado"]["grupos"]) != 2:
+        erros += 1
+        print("Reagendar frustrado não tem os dois grupos de respostas.")
     print(f"{len(preencher)} preenchimentos, {len(montar)} respostas montadas e {len(links)} kits conferidos, "
           f"{erros} diferenças.")
     return erros

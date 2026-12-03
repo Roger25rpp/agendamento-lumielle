@@ -159,18 +159,28 @@
       });
       p.appendChild(elemento("p", "pequeno nota", "Sem domingo nem dia que já passou. O dia pedido vem do Dia da entrega, se estiver escolhido."));
     }
+    // Com grupos ("A Logzz não tentou entregar" / "A entrega falhou"), nenhuma vem escolhida: a errada dá o motivo errado.
+    var grupos = s.grupos && s.grupos.length ? s.grupos : null;
     if (!guardado.codigos[s.id] || !titulo(guardado.codigos[s.id])) {
-      guardado.codigos[s.id] = s.codigos.filter(function (c) { return titulo(c); })[0] || "";
+      guardado.codigos[s.id] = grupos ? "" : s.codigos.filter(function (c) { return titulo(c); })[0] || "";
     }
-    var escolhas = elemento("div", "acoes respostas-caso");
-    s.codigos.forEach(function (c) {
-      var t = titulo(c);
-      var b = botao((t ? t.rotulo : c) + " · " + (t ? t.titulo : "não está em Respostas"), c === guardado.codigos[s.id] ? "cobre" : "claro");
-      b.disabled = !t;
-      b.addEventListener("click", function () { guardado.codigos[s.id] = c; guardar(); desenhar(); });
-      escolhas.appendChild(b);
+    (grupos || [{ codigos: s.codigos }]).forEach(function (g) {
+      if (g.titulo) {
+        var h = elemento("h4", "titulo-respostas", g.titulo + " ");
+        h.appendChild(elemento("span", "pequeno", "(" + g.sub + ")"));
+        p.appendChild(h);
+      }
+      var escolhas = elemento("div", "acoes respostas-caso");
+      g.codigos.forEach(function (c) {
+        var t = titulo(c), ativo = c === guardado.codigos[s.id];
+        var b = botao((t ? t.rotulo : c) + " · " + (t ? t.titulo : "não está em Respostas"), ativo ? "cobre" : "claro");
+        b.disabled = !t;
+        b.setAttribute("aria-pressed", ativo ? "true" : "false");
+        b.addEventListener("click", function () { guardado.codigos[s.id] = c; guardar(); desenhar(); });
+        escolhas.appendChild(b);
+      });
+      p.appendChild(escolhas);
     });
-    p.appendChild(escolhas);
     el.erro = elemento("p", "pequeno texto-alerta");
     el.avisos = elemento("ul", "pequeno");
     el.texto = elemento("textarea", "campo texto-editavel");
@@ -198,7 +208,8 @@
 
   function mensagem(s) {
     if (!el.texto || !s.codigos.length) return;
-    var r = S.montar(textos.respostas, s, guardado.codigos[s.id], campos(s), hoje());
+    var r = guardado.codigos[s.id] ? S.montar(textos.respostas, s, guardado.codigos[s.id], campos(s), hoje())
+      : { mensagem: "", avisos: [], erro: "Escolha a resposta acima." };
     el.erro.textContent = r.erro || "";
     el.avisos.textContent = "";
     r.avisos.forEach(function (a) { el.avisos.appendChild(elemento("li", null, a)); });

@@ -73,8 +73,11 @@ def situacoes_do_crm():
                             .replace("\"Gravar na ficha do lead\" cria a tarefa",
                                      "No CRM, \"Gravar na ficha do lead\" (com o dia agendado) cria a tarefa")
                            for p in s["passos"]]
-        lista.append({k: s.get(k) for k in ("id", "titulo", "sub", "aparece", "mandar", "passos", "datas", "codigos",
-                                             "aviso_bairro", "gravar")})
+        item = {k: s.get(k) for k in ("id", "titulo", "sub", "aparece", "mandar", "passos", "datas", "codigos",
+                                      "aviso_bairro", "gravar")}
+        # Respostas em grupos com título (CRM de 02/12/2026): nenhuma vem escolhida. CRM mais antigo: lista vazia.
+        item["grupos"] = [{"titulo": t, "sub": sub, "codigos": list(c)} for t, sub, c in s.get("grupos", [])]
+        lista.append(item)
     return lista
 
 

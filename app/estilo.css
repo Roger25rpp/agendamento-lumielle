@@ -188,5 +188,8 @@ h2.titulo-secao { font-size: 1rem; margin: 0 0 .5rem; }
 .situacao-painel { margin-top: .8rem; padding-top: .6rem; border-top: 1px solid #e6dccf; }
 .situacao-painel[hidden] { display: none; }
 .quando-mandar { background: #fdf1d8; color: #7a4f00; }
-.respostas-caso .botao { white-space: normal; height: auto; text-align: left; }
+/* Uma resposta por linha (02/12/2026): lado a lado, com 5 ou mais, os botões saíam da tela do celular */
+.acoes.respostas-caso { flex-direction: column; }
+.respostas-caso .botao { flex: 0 0 auto; width: 100%; white-space: normal; height: auto; text-align: left; overflow-wrap: anywhere; }
+.titulo-respostas { margin: .9rem 0 0; font-size: 1rem; }
 .texto-editavel { width: 100%; min-height: 14rem; font: inherit; white-space: pre-wrap; margin-top: .4rem; }
