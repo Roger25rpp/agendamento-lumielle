@@ -14,6 +14,9 @@
   ];
   var FRASE_ENDERECO = "não consegue entregar nesse endereço";
   var FRASE_BAIRRO = "não está entregando nesse bairro no momento";
+  var FRASE_EXTRA = "eu incluí *1 frasco extra*";  // RSP-022e (04/12/2026)
+  var MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro",
+               "novembro", "dezembro"];
   var DATAS = { pedido: "Dia que ela pediu", agendado: "Dia em que agendei na Logzz", outra1: "Outra data disponível",
                 outra2: "Mais uma data disponível", oferecido: "Dia que vou oferecer", novo: "Novo dia agendado" };
   var LACUNA = /\[([^\[\]\n]+)\]/g;
@@ -70,6 +73,7 @@
       if (baixo === "kit" && campos.kit) return campos.kit;
       if (baixo === "n" && campos.qtde) return String(campos.qtde);
       if (baixo === "valor" && campos.valor) return campos.valor;
+      if (baixo === "mês" && pedida) return MESES[pedida.d.getUTCMonth()];
       if (baixo.indexOf("dia da semana, dia") === 0 || ["dia", "dd/mm", "xx/xx", "xx", "dia da semana"].indexOf(baixo) >= 0) {
         var d = proxima();
         if (d === null && baixo === "dia da semana" && agendada) return semana(agendada);
@@ -81,6 +85,8 @@
       return todo;
     });
     if (campos.aviso === "bairro" && texto.indexOf(FRASE_ENDERECO) >= 0) texto = trocarTudo(texto, FRASE_ENDERECO, FRASE_BAIRRO);
+    if (texto.indexOf(FRASE_EXTRA) >= 0 && campos.kit && campos.kit.indexOf("+ 1 extra") < 0)
+      avisos.push("A mensagem promete 1 frasco extra e o kit escolhido não é do grupo Frasco extra: troque o kit ou tire o parágrafo do 🎁.");
     var temBf = texto.toLowerCase().indexOf("black friday") >= 0;
     if (hoje > FIM_BLACK_FRIDAY) {
       TROCAS_BLACK_FRIDAY.forEach(function (t) { texto = trocarTudo(texto, t[0], t[1]); });

@@ -24,7 +24,7 @@ PEDACOS = ["Oi, {nome}! ", "Meu bem, a [dia da semana], dia [XX], não estava di
            "pra garantir pra você a condição de Black Friday que você recebeu. ",
            "Pra você não ficar sem a condição de Black Friday que você recebeu, ", "Black Friday ",
            "a transportadora não consegue entregar nesse endereço 😕 ", "\n\n", "[pediu] ", "[no dia que ela pediu] ",
-           "🤗💕 ", "[", "]"]
+           "🤗💕 ", "os dias de [mês] ", "eu incluí *1 frasco extra* ", "[", "]"]
 CHAVES = ["pedido", "agendado", "outra1", "outra2", "oferecido", "novo"]
 NOMES = ["Ana Fictícia", "", "  maria   souza", "ÉLLEN", "joão"]
 
