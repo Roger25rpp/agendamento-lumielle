@@ -520,6 +520,155 @@
       .map(function (p) { return p[0] + ": " + campos[p[1]]; }).join("\n");
   }
 
+  // ---------- Mensagem de fechamento do agente de IA (cópia de crm/mensagem_agente.py, CRM §5.37 de 09/12/2026) ----------
+  // Só a leitura do texto: kit, preço, endereço, CEP e o dia que a cliente prefere. A conferência no ViaCEP do CRM NÃO
+  // está aqui (Rogerio, 11/12/2026): o app continua sem mandar nada para fora do celular.
+  // Os \b do Python (Unicode) viram INI/FIM, para "três", "endereço" e letras com acento contarem como letra.
+  var INI = "(?<![\\p{L}\\p{N}\\p{M}_])", FIM = "(?![\\p{L}\\p{N}\\p{M}_])";
+  var POR_EXTENSO = { um: 1, uma: 1, dois: 2, duas: 2, tres: 3, "três": 3, quatro: 4, seis: 6, sete: 7, doze: 12, treze: 13 };
+  var N_AG = "(\\d{1,2}|um|uma|dois|duas|tr[eê]s|quatro|seis|sete|doze|treze)";
+  var KIT_COM_EXTRA = new RegExp(INI + N_AG + "\\s*(?:frascos?\\s*)?(?:\\+|e\\s+mais|mais|com|e)\\s*(?:mais\\s+)?" + N_AG
+                                 + "\\s*(?:frascos?\\s*)?extras?" + FIM, "iu");
+  var KIT_AG = new RegExp(INI + N_AG + "\\s+frascos?" + FIM, "iu");
+  var EXTRA_AG = new RegExp("\\+\\s*(?:1|um)" + FIM + "|" + INI + "(?:1|um)\\s+(?:frasco\\s+)?extra" + FIM, "iu");
+  var PRECO_AG = /R\$\s*(\d{1,3}(?:\.\d{3})*,\d{2}|\d+,\d{2}|\d+)/iu;
+  var TIPO_DE_RUA = "(?:rua|r\\.|avenida|av\\.?|travessa|tv\\.?|alameda|al\\.|estrada|estr?\\.|rodovia|rod\\.|pra[cç]a|largo|"
+                    + "servid[aã]o|viela|beco|ladeira|quadra|qd\\.?)\\s";
+  var VERBO_AG = "(?:(?:é|e|ser[aá]|vai\\s+ser|fica|ficou)\\s+)?";
+  var INICIO_ENDERECO = [
+    INI + "para\\s+(?:a\\s+)?entrega\\s+" + VERBO_AG + "(?:n[oa]s?|em)\\s+(?:(?:seguinte\\s+)?endere[cç]o\\s*:?\\s*)?",
+    INI + "entreg(?:a|ar|o)\\s+" + VERBO_AG + "(?:n[oa]s?|em)\\s+(?:(?:seguinte\\s+)?endere[cç]o\\s*:?\\s*)?",
+    INI + "(?:o\\s+)?endere[cç]o\\s*(?::|é|e)\\s*",
+    INI + "para\\s+(?:o\\s+endere[cç]o\\s*:?\\s*)?(?=" + TIPO_DE_RUA + ")",
+    "(?=" + INI + TIPO_DE_RUA + ")"  // último recurso: a primeira "Rua", "Av."… depois do kit
+  ].map(function (p) { return new RegExp(p, "giu"); });
+  var UF_ENTRE_PARENTESES = /\s*\(\s*(AC|AL|AP|AM|BA|CE|DF|ES|GO|MA|MT|MS|MG|PA|PB|PR|PE|PI|RJ|RN|RS|RO|RR|SC|SP|SE|TO)\s*\)/giu;
+  var ROTULO_SEM_DOIS_PONTOS = /(^|,\s*)(bairro|cidade|complemento)\s+(?!:)/giu;
+  var FIM_ENDERECO = /,?\s*(?:com\s+prefer[eê]ncia|e\s+(?:voc[eê]\s+)?prefere|prefere\s+receber|para\s+receber|com\s+entrega\s+(?:para|n[ao])|assim\s+que|o\s+pagamento|obrigad)/iu;
+  var CEP_AG = new RegExp("(?:" + INI + "cep" + FIM + "\\s*[:.\\-]?\\s*)?(?<!\\d)(\\d{2}\\.?\\d{3}[-\\s]?\\d{3})(?!\\d)", "iu");
+  var ABREVIACOES = ["ap", "apt", "apto", "av", "r", "n", "nº", "no", "num", "bl", "qd", "qda", "lt", "cs", "ed", "edif", "dr",
+                     "dra", "sta", "sto", "prof", "cond", "res", "tv", "al", "est", "rod", "jd", "jard", "vl", "pq", "cj", "conj",
+                     "s", "sr", "sra", "pç", "pca", "trav", "estr", "cel", "gen", "pres", "eng", "nsa", "sl", "lj", "km", "br"];
+  var DIA_AG = /(?:prefer[eê]ncia\s+(?:de\s+entrega\s+)?(?:para|n[oa])|prefere\s+receber|com\s+entrega\s+(?:para|n[oa]))\s+([^.!?\n💛📦🌸✨]+)/iu;
+  var FRASE_AG = /\.\s+(?=[A-ZÁÉÍÓÚÂÊÔÃÕÇ])|[!?\n]|[\u{1F300}-\u{1FAFF}☀-➿]/gu;
+
+  // O Python conta posições por caractere; o JavaScript, por unidade UTF-16 (um emoji vale 2). Estas duas acertam a conta.
+  function contarCaracteres(s) { return Array.from(s).length; }
+  function avancar(s, i, n) {
+    while (n > 0 && i < s.length) { var c = s.codePointAt(i); i += c > 0xFFFF ? 2 : 1; n -= 1; }
+    return i;
+  }
+  function numeroAg(texto) {
+    var t = texto.toLowerCase();
+    return /^\d+$/.test(t) ? parseInt(t, 10) : (POR_EXTENSO[t] || null);
+  }
+  function reaisAg(texto) {
+    return texto.indexOf(",") >= 0 ? parseFloat(texto.replace(/\./g, "").replace(",", ".")) : parseFloat(texto.replace(/\./g, ""));
+  }
+  function aparar(s, letras) {
+    var a = 0, b = s.length;
+    while (a < b && letras.indexOf(s[a]) >= 0) a += 1;
+    while (b > a && letras.indexOf(s[b - 1]) >= 0) b -= 1;
+    return s.slice(a, b);
+  }
+  function fimDaFrase(trecho) {
+    FRASE_AG.lastIndex = 0;
+    var m;
+    while ((m = FRASE_AG.exec(trecho)) !== null) {
+      if (m[0].charAt(0) === ".") {
+        var antes = /[\p{L}\p{N}\p{M}_º]+$/u.exec(trecho.slice(0, m.index));
+        if (antes && (ABREVIACOES.indexOf(antes[0].toLowerCase()) >= 0 || contarCaracteres(antes[0]) === 1)) continue;
+      }
+      return m.index;
+    }
+    return trecho.length;
+  }
+
+  function lerMensagemAgente(texto) {
+    texto = String(texto || "").replace(/[*_~]/g, "");
+    var r = { kit_pagos: null, kit_extra: 0, kit_total: null, preco: null, preco_texto: "", endereco: "", cep: "", dia: "", avisos: [] };
+    var depoisDoKit = 0;
+    var m = KIT_COM_EXTRA.exec(texto);
+    if (m && numeroAg(m[1]) && numeroAg(m[2])) {
+      r.kit_pagos = numeroAg(m[1]); r.kit_extra = numeroAg(m[2]);
+      depoisDoKit = m.index + m[0].length;
+    } else {
+      m = KIT_AG.exec(texto);
+      if (m && numeroAg(m[1])) {
+        r.kit_pagos = numeroAg(m[1]);
+        depoisDoKit = m.index + m[0].length;
+        if (EXTRA_AG.test(texto.slice(depoisDoKit, avancar(texto, depoisDoKit, 40)))) r.kit_extra = 1;
+      }
+    }
+    if (r.kit_pagos) r.kit_total = r.kit_pagos + r.kit_extra;
+    else r.avisos.push("Não achei o kit na mensagem: escolha à mão.");
+    var p = PRECO_AG.exec(texto);
+    if (p) {
+      r.preco = reaisAg(p[1]);
+      r.preco_texto = emReais(r.preco);
+      depoisDoKit = Math.max(depoisDoKit, p.index + p[0].length);
+    } else {
+      r.avisos.push("Não achei o valor (R$) na mensagem.");
+    }
+
+    var inicio = null;
+    for (var ordem = 0; ordem < INICIO_ENDERECO.length; ordem++) {
+      var padrao = INICIO_ENDERECO[ordem];
+      padrao.lastIndex = ordem >= 3 ? depoisDoKit : 0;
+      var achado = padrao.exec(texto);
+      if (achado) { inicio = achado.index + achado[0].length; break; }
+    }
+    if (inicio !== null) {
+      var resto = texto.slice(inicio);
+      var fim = fimDaFrase(resto);
+      var cep = CEP_AG.exec(resto.slice(0, avancar(resto, fim, 30)));  // o CEP às vezes vem logo depois do ponto
+      if (cep) {
+        var inicioCep = cep.index, fimCep = cep.index + cep[0].length;
+        var perto = inicioCep <= fim || contarCaracteres(resto.slice(fim, inicioCep)) <= 2;
+        fim = perto ? fimCep : fim;
+      }
+      var corte = FIM_ENDERECO.exec(resto.slice(0, fim));
+      if (corte) fim = corte.index;
+      var endereco = aparar(resto.slice(0, fim).replace(/\s+/g, " ").trim(), " .,;:-");
+      endereco = endereco.replace(UF_ENTRE_PARENTESES, function (_, uf) { return "/" + uf.toUpperCase(); });
+      endereco = endereco.replace(ROTULO_SEM_DOIS_PONTOS, function (_, antes, rotulo) {
+        return antes + rotulo.charAt(0).toUpperCase() + rotulo.slice(1).toLowerCase() + ": ";
+      });
+      r.endereco = endereco;
+      cep = CEP_AG.exec(endereco);
+      if (cep) r.cep = cep[1].replace(/\D/g, "");
+    }
+    if (!r.endereco) r.avisos.push("Não achei o endereço na mensagem: cole o endereço no campo abaixo.");
+    else if (!r.cep) r.avisos.push("A mensagem não traz o CEP: o CRM procura pela rua nos Correios.");
+    var d = DIA_AG.exec(texto);
+    if (d) r.dia = aparar(d[1], " ,;:");
+    return r;
+  }
+
+  function kitDoCheckout(lido, links, plataforma) {
+    // O link de checkout da plataforma com a mesma quantidade (o link já conta o extra) e o mesmo preço. Com extra, só nos
+    // grupos "extra" e "plus"; sem extra, fora deles. Devolve [link_id ou null, aviso ou null].
+    if (!plataforma || !lido.kit_total) return [null, null];
+    var comExtra = lido.kit_extra > 0;
+    var mesmos = (links || []).filter(function (l) {
+      return l.plataforma === plataforma && l.qtde === lido.kit_total && l.preco !== null && l.preco !== undefined
+        && (["extra", "plus"].indexOf(l.grupo || "") >= 0) === comExtra;
+    });
+    var kit = comExtra ? lido.kit_pagos + " + " + lido.kit_extra + " extra" : lido.kit_total + " frasco" + (lido.kit_total > 1 ? "s" : "");
+    if (lido.preco !== null && lido.preco !== undefined) {
+      var certos = mesmos.filter(function (l) { return Math.abs(l.preco - lido.preco) < 0.005; });
+      if (certos.length) return [certos[0].id, null];
+      if (mesmos.length) {
+        return [null, "Nenhum link da " + plataforma + " com " + kit + " por " + lido.preco_texto + ": confira o preço que o agente "
+          + "passou e escolha o kit à mão."];
+      }
+    } else if (mesmos.length === 1) {
+      return [mesmos[0].id, null];
+    }
+    return [null, "Nenhum link da " + plataforma + " com " + kit + " no Checkout: escolha o kit à mão."];
+  }
+
+  api.lerMensagemAgente = lerMensagemAgente; api.kitDoCheckout = kitDoCheckout; api.plataformaDoCep = plataformaDoCep;
   api.lerBloco = lerBloco; api.textoDoBloco = textoDoBloco;
   api.separarEndereco = separarEndereco; api.nomeDoKit = nomeDoKit; api.emReais = emReais; api.kits = kits;
   api.diaDaEntrega = diaDaEntrega; api.primeiroNome = primeiroNome; api.preencherModelo = preencherModelo;
