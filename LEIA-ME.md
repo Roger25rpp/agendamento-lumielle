@@ -63,6 +63,18 @@ a lista de CEPs e publica. As imagens da Galeria ficam públicas no endereço do
 - O que está nos campos fica só no celular até tocar em Limpar, em Dados da cliente. Limpe antes de começar outra cliente.
 - `testes/testar_fechamento.py` confere o app contra o CRM (roda junto com o `testes/testar.py`).
 
+## Mensagem do agente (11/12/2026)
+- Na Mensagem de fechamento, acima do Endereço: cole o "Prontinho… seu pedido está registrado…" do agente de IA e toque em
+  "Ler a mensagem". O kit (com o "+1 extra"), o valor, o endereço e o CEP vão para os campos, e o dia que ela prefere aparece
+  só para conferir. Igual ao CRM (§5.37). CEP da mensagem diferente do CEP dos dados da cliente: aviso com "Usar", sem trocar
+  sozinho.
+- O kit do Check-out é escolhido pela quantidade e pelo preço, na plataforma do CEP. Sem CEP, o kit entra assim que o CEP for
+  preenchido.
+- **Sem a conferência no ViaCEP** do CRM (Rogerio, 11/12/2026): o app continua sem mandar nada para fora do celular. Se a
+  mensagem não traz o CEP, o app pede para perguntar à cliente.
+- `lerMensagemAgente` e `kitDoCheckout` em `app/logica.js` são cópia de `crm/mensagem_agente.py`;
+  `testes/testar_agente.py` confere os dois em 4.013 mensagens fictícias (roda junto com o `testes/testar.py`).
+
 ## Deu algum problema na Logzz? (26/11/2026)
 - Logo abaixo da mensagem de fechamento, igual ao fim do Agendamento do CRM (§5.32): 9 botões (cidade sem Logzz, endereço
   recusado, dia pedido indisponível, dia pedido não abriu, domingo ou feriado, estoque, já existe uma entrega, garantia
@@ -75,7 +87,7 @@ a lista de CEPs e publica. As imagens da Galeria ficam públicas no endereço do
 
 ## Regra importante
 A lógica fica em `app/logica.js` e é uma cópia de `crm/agendamento.py` (com a mensagem de fechamento), `crm/cobertura.py` e da função
-`ddd_na_cobertura` de `crm/regioes.py`. Se o Agendamento do CRM
+`ddd_na_cobertura` de `crm/regioes.py`, e (desde 11/12/2026) da leitura de `crm/mensagem_agente.py`. Se o Agendamento do CRM
 mudar, mude também o `logica.js` e rode `testes/testar.py`.
 
 ## Histórico
@@ -102,3 +114,5 @@ mudar, mude também o `logica.js` e rode `testes/testar.py`.
 - 26/11/2026: "Deu algum problema na Logzz?", com as 9 situações do CRM e a resposta preenchida.
 - 02/12/2026: em "Deu algum problema na Logzz?", as respostas ficam uma por linha (antes saíam da tela do celular), e o
   "Reagendar frustrado" separa "A Logzz não tentou entregar" de "A entrega falhou", sem resposta já marcada, igual ao CRM.
+- 11/12/2026: tela gira com o tablet deitado. "Mensagem do agente" na Mensagem de fechamento (leitura do CRM §5.37, sem o
+  ViaCEP).

@@ -84,6 +84,8 @@
     el.plataforma = elemento("p", "cobertura");
     quadro.appendChild(el.plataforma);
 
+    montarAgente();
+
     quadro.appendChild(elemento("h3", "grupo", "Endereço"));
     var rotulo = elemento("label", null, "Endereço completo (cole como a cliente mandou)");
     rotulo.htmlFor = "f-endereco";
@@ -171,6 +173,76 @@
     montarEstoque();
   }
 
+  // ---------- Mensagem do agente de IA (CRM §5.37, no app desde 11/12/2026) ----------
+  // Cola o "Prontinho… seu pedido está registrado…" e kit, endereço e CEP vão para os campos. Sem a conferência no ViaCEP do
+  // CRM: aqui nada sai do celular. O kit lido fica guardado por plataforma e entra quando o CEP disser se é Logzz ou Braip.
+  var kitDaMensagem = null;
+  function soDigitos(v) { return String(v || "").replace(/\D/g, ""); }
+  function montarAgente() {
+    quadro.appendChild(elemento("h3", "grupo", "Mensagem do agente (opcional)"));
+    var rotulo = elemento("label", null, "Cole a mensagem de fechamento do agente (\"Prontinho… seu pedido está registrado…\"): kit, endereço e CEP vão para os campos");
+    rotulo.htmlFor = "f-agente";
+    el.agente = elemento("textarea");
+    el.agente.id = "f-agente"; el.agente.rows = 3; el.agente.value = estado.agente || "";
+    el.agente.addEventListener("input", function () { estado.agente = el.agente.value; guardar(); });
+    var acoes = elemento("div", "acoes");
+    var ler = botao("Ler a mensagem", "cobre");
+    ler.addEventListener("click", lerAgente);
+    acoes.appendChild(ler);
+    el.agenteStatus = elemento("p", "pequeno");
+    el.agenteAvisos = elemento("ul", "pequeno texto-alerta");
+    quadro.appendChild(rotulo); quadro.appendChild(el.agente); quadro.appendChild(acoes);
+    quadro.appendChild(el.agenteStatus); quadro.appendChild(el.agenteAvisos);
+  }
+  function avisoAgente(texto, botaoTexto, aoClicar) {
+    var li = elemento("li", null, texto);
+    if (botaoTexto) {
+      var b = botao(botaoTexto, "claro");
+      b.style.marginLeft = ".4rem";
+      b.addEventListener("click", aoClicar);
+      li.appendChild(b);
+    }
+    el.agenteAvisos.appendChild(li);
+  }
+  function lerAgente() {
+    var texto = el.agente.value.trim();
+    el.agenteAvisos.textContent = "";
+    if (!texto) { el.agenteStatus.textContent = "Cole a mensagem do agente primeiro."; return; }
+    var lido = A.lerMensagemAgente(texto);
+    var resumo = [];
+    if (lido.kit_total) resumo.push(lido.kit_extra ? lido.kit_pagos + " + " + lido.kit_extra + " extra" : lido.kit_total + (lido.kit_total > 1 ? " frascos" : " frasco"));
+    if (lido.preco_texto) resumo.push(lido.preco_texto);
+    if (lido.dia) resumo.push("dia que ela prefere: " + lido.dia);
+    el.agenteStatus.textContent = resumo.length ? "Lido: " + resumo.join(" · ") : "";
+    var cep = lido.cep;
+    if (lido.endereco) {
+      var e = A.separarEndereco(lido.endereco);
+      estado.endereco = lido.endereco; el.enderecoTexto.value = lido.endereco;
+      ENDERECO.forEach(function (c) { estado[c[0]] = e[c[0]] || ""; entradas[c[0]].value = estado[c[0]]; });
+      el.sobras.textContent = e.sobras.length ? "Não coube em nenhum campo: " + e.sobras.join(" · ") : "";
+      cep = cep || soDigitos(e.cep);
+    }
+    var cepTela = soDigitos(estado.cep);
+    if (cep && !cepTela) { estado.cep = A.mostrarCep(cep); entradas.cep.value = estado.cep; }
+    else if (cep && cepTela && cep !== cepTela) {
+      avisoAgente("⚠️ O CEP da mensagem (" + A.mostrarCep(cep) + ") é diferente do CEP dos dados da cliente (" + A.mostrarCep(cepTela) + ").",
+        "Usar " + A.mostrarCep(cep), function () { estado.cep = A.mostrarCep(cep); entradas.cep.value = estado.cep; this.parentNode.remove(); atualizar(); });
+    }
+    // Kit: o link do Checkout com a mesma quantidade e o mesmo preço, na plataforma do CEP
+    var cepParaKit = soDigitos(estado.cep);
+    var cob = A.verificar(window.COBERTURA && window.COBERTURA.faixas, cepParaKit);
+    var plataforma = cepParaKit ? A.plataformaDoCep(cob.situacao) : null;
+    var achado = A.kitDoCheckout(lido, LINKS, plataforma);
+    var avisoKit = achado[1];
+    if (!plataforma && lido.kit_total) avisoKit = "O kit entra no campo assim que o CEP estiver preenchido (é o CEP que diz se é Logzz ou Braip).";
+    kitDaMensagem = { Logzz: A.kitDoCheckout(lido, LINKS, "Logzz")[0], Braip: A.kitDoCheckout(lido, LINKS, "Braip")[0] };
+    if (lido.kit_total) estado.kit = achado[0] !== null ? String(achado[0]) : "";  // mensagem nova troca o kit da anterior
+    // No CRM, sem CEP, a rua é procurada nos Correios; no app, não (nada sai do celular).
+    lido.avisos.map(function (a) { return a.indexOf("não traz o CEP") >= 0 ? "A mensagem não traz o CEP: peça o CEP à cliente." : a; })
+      .concat(avisoKit ? [avisoKit] : []).forEach(function (a) { avisoAgente(a); });
+    atualizar();
+  }
+
   function blocoSeCompleto(semEstoque) {
     if (!ultimo || ultimo.faltando.length || !A.normalizarTelefone(estado.telefone)) return null;
     return A.gerarBloco(campos(), hoje(), semEstoque, LINKS);
@@ -217,6 +289,13 @@
       : r.plataforma === "Braip" ? "⚠️ Fora da cobertura da Logzz: versão Braip"
       : cob.situacao === "sem_lista" ? "Lista de CEPs da Logzz não encontrada." : "Informe o CEP para escolher o kit.";
     montarKits(r);
+    // Kit lido da mensagem do agente: entra quando a plataforma fica conhecida pelo CEP (igual ao CRM de 09/12/2026)
+    if (!r.kit && r.plataforma && kitDaMensagem && kitDaMensagem[r.plataforma] !== null && kitDaMensagem[r.plataforma] !== undefined
+        && estado.kit !== String(kitDaMensagem[r.plataforma])) {
+      estado.kit = String(kitDaMensagem[r.plataforma]);
+      atualizar();
+      return;
+    }
     el.kitDetalhe.hidden = !r.kit;
     el.preco.textContent = r.kit ? r.kit.preco_texto : "";
     el.blocoDia.hidden = r.plataforma !== "Logzz";
@@ -346,8 +425,10 @@
   });
   window.addEventListener("dados-limpos", function () {  // Limpar: começa outra cliente
     estado = {};
+    kitDaMensagem = null;
     Object.keys(entradas).forEach(function (c) { entradas[c].value = ""; });
-    el.enderecoTexto.value = "";
+    el.enderecoTexto.value = ""; el.agente.value = "";
+    el.agenteStatus.textContent = ""; el.agenteAvisos.textContent = "";
     el.sobras.textContent = ""; el.dataErro.textContent = "";
     atualizar();
   });

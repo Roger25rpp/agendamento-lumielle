@@ -76,6 +76,8 @@ def main():
     erros += testar_mensagens.main()
     import testar_situacoes  # "Deu algum problema na Logzz?" (26/11/2026)
     erros += testar_situacoes.main()
+    import testar_agente  # mensagem do agente de IA, sem o ViaCEP (11/12/2026)
+    erros += testar_agente.main()
     sys.exit(1 if erros else 0)
 
 
